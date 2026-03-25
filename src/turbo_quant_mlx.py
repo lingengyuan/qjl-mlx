@@ -2,8 +2,9 @@
 TurboQuant MLX reference backend.
 
 This backend mirrors the PyTorch TurboQuant reference closely enough to compare
-quality and scores on Apple Silicon. Angle quantization still uses fixed
-codebooks and a NumPy bucketization step, while the tensor math path runs on MLX.
+quality and scores on Apple Silicon. Fixed codebooks are still generated from
+NumPy tables at initialization time, while rotation initialization, angle
+bucketization, decode, and scoring run through MLX.
 """
 
 from __future__ import annotations
@@ -61,16 +62,13 @@ class TurboQuantMLXCompressor:
         self.total_angles = sum(self.level_sizes)
 
         if rotation_matrix is None:
-            rng = np.random.default_rng(seed)
-            S = rng.standard_normal((dim, dim), dtype=np.float32)
-            Q, _ = np.linalg.qr(S)
-            rotation_matrix = Q.astype(np.float32, copy=False)
+            self.S = self._build_rotation_matrix(dim, seed)
         else:
             rotation_matrix = np.asarray(rotation_matrix, dtype=np.float32)
+            self.S = mx.array(rotation_matrix)
 
-        self.S = mx.array(rotation_matrix)
         self.S_T = mx.transpose(self.S, (1, 0))
-        self.angle_boundaries_np, self.angle_centers = self._build_angle_codebooks()
+        self.angle_boundaries, self.angle_centers = self._build_angle_codebooks()
 
     @staticmethod
     def _compute_level_sizes(padded_dim: int) -> tuple[int, ...]:
@@ -81,7 +79,7 @@ class TurboQuantMLXCompressor:
             sizes.append(current)
         return tuple(sizes)
 
-    def _build_angle_codebooks(self) -> tuple[list[np.ndarray], list[object]]:
+    def _build_angle_codebooks(self) -> tuple[list[object], list[object]]:
         boundaries = []
         centers = []
         for level in range(1, len(self.level_sizes) + 1):
@@ -89,7 +87,7 @@ class TurboQuantMLXCompressor:
                 level_boundaries, level_centers = self._build_analytic_level_codebook(level)
             else:
                 level_boundaries, level_centers = self._build_uniform_level_codebook(level)
-            boundaries.append(level_boundaries)
+            boundaries.append(mx.array(level_boundaries.astype(np.float32, copy=False)))
             centers.append(mx.array(level_centers.astype(np.float32, copy=False)))
         return boundaries, centers
 
@@ -129,9 +127,9 @@ class TurboQuantMLXCompressor:
         return self._pad(query @ self.S_T)
 
     def _quantize_angles(self, angles, level: int):
-        boundaries = self.angle_boundaries_np[level - 1]
-        codes = np.searchsorted(boundaries[1:-1], np.array(angles), side="right").astype(np.uint8)
-        return mx.array(codes)
+        boundaries = self.angle_boundaries[level - 1]
+        comparisons = mx.expand_dims(angles, -1) >= boundaries[1:-1]
+        return mx.sum(comparisons, axis=-1).astype(mx.uint8)
 
     def _dequantize_angles(self, angle_codes, level: int):
         centers = self.angle_centers[level - 1]
@@ -159,7 +157,7 @@ class TurboQuantMLXCompressor:
             radii = mx.sqrt(mx.sum(pairs * pairs, axis=2))
             angles = mx.arctan2(pairs[:, :, 1], pairs[:, :, 0])
             if level == 1:
-                angles = mx.array(np.mod(np.array(angles), 2 * math.pi).astype(np.float32, copy=False))
+                angles = mx.where(angles < 0, angles + (2 * math.pi), angles)
             angle_codes.append(mx.reshape(self._quantize_angles(angles, level), (current.shape[0], -1)))
             current = radii
 
@@ -222,3 +220,17 @@ class TurboQuantMLXCompressor:
         polar_bits = (self.total_angles * self.angle_bits + 32) / self.dim
         correction_bits = (self.padded_dim + residual_scale_bits) / self.dim
         return polar_bits + correction_bits
+    @staticmethod
+    def _build_rotation_matrix(dim: int, seed: int):
+        original_device = mx.default_device()
+        rng = np.random.default_rng(seed)
+        sample = rng.standard_normal((dim, dim), dtype=np.float32)
+
+        try:
+            mx.set_default_device(mx.cpu)
+            q, _ = mx.linalg.qr(mx.array(sample))
+            mx.eval(q)
+        finally:
+            mx.set_default_device(original_device)
+
+        return q

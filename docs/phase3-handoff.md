@@ -110,14 +110,14 @@ Problem:
 
 Solution:
 
-- Generate the initialization-time random rotation matrix with deterministic NumPy QR instead.
-- Keep the main compression, decode, and scoring tensor path in MLX.
-- Validate the MLX backend against the PyTorch reference with the exact same rotation matrix.
+- Run the initialization-time QR step through MLX on the CPU device instead of falling back to NumPy QR.
+- Restore the default device after QR so the rest of the backend keeps its normal MLX execution path.
+- Add a validation check for the default MLX-created rotation matrix orthogonality.
 
 Outcome:
 
-- The MLX backend is usable now without pretending that the missing QR operator was solved in-kernel.
-- Parity validation confirms the fallback does not change the observed results on the local benchmark.
+- The random rotation initialization is now handled inside MLX.
+- The default MLX-created rotation matrix passes the orthogonality check with max abs error `0.000002` on the local validation run.
 
 ### 4. MLX does not expose a simple bucketize/searchsorted helper for angle binning
 
@@ -127,14 +127,13 @@ Problem:
 
 Solution:
 
-- Use a narrow NumPy bucketization step for fixed-codebook angle indexing.
-- Keep reconstruction and scoring in MLX.
-- Record the fallback explicitly rather than calling the backend fully native in every sub-step.
+- Replace the `searchsorted` fallback with a pure-MLX bucketization path based on broadcast comparisons against the fixed angle boundaries.
+- Keep the same fixed codebooks so parity against the PyTorch reference remains directly measurable.
 
 Outcome:
 
-- The repository now has a practical MLX backend with validated parity against the PyTorch reference.
-- The remaining limitation is isolated to a small preprocessing step instead of the full algorithm.
+- Angle-code assignment now runs in MLX.
+- The MLX backend still matches the PyTorch reference with `0.000000` max score diff on the local parity check.
 
 ### 5. Reference speed is still far from deployment quality
 
@@ -155,12 +154,12 @@ Outcome:
 ## Remaining limitations
 
 - The best local configuration uses a pragmatic residual-scale heuristic, not a kernel-level reproduction of the full paper system
-- The MLX backend still relies on deterministic NumPy fallbacks for initialization-time QR and angle bucketization
+- Fixed codebook tables are still generated from deterministic NumPy initialization code before being handed to MLX
 - Reference scan speed is much slower than dense scan
 - Phase 4 vector-store integration has not started
 
 ## Recommended next step
 
-1. Commit and push the validated Phase 3 work so it becomes fully complete under the repository rules
+1. Commit and push this MLX cleanup if we want GitHub to reflect the narrower remaining limitation
 2. Start Phase 4 vector-store integration on top of the validated `TurboQuantCompressor` and `TurboQuantMLXCompressor` interfaces
 3. Keep the current MLX parity test when Phase 4 adds new data paths

@@ -35,6 +35,8 @@ On the local retrieval benchmark, the current references reach:
 
 The validated TurboQuant path now exists in both PyTorch and MLX forms. The next roadmap target is Phase 4 vector-store integration.
 
+Within the current MLX backend, rotation initialization and angle binning now run in MLX; the remaining NumPy use is limited to fixed codebook table generation at initialization.
+
 The GitHub repository is now published at `https://github.com/lingengyuan/qjl-mlx`.
 
 ## Quick Start

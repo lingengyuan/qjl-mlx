@@ -36,6 +36,26 @@ def run():
     doc_mx = mx.array(doc_emb)
     qry_mx = mx.array(qry_emb)
 
+    print("\nChecking MLX default rotation initialization ...")
+    mlx_default = TurboQuantMLXCompressor(dim=doc_emb.shape[1], total_bits=3)
+    default_rotation = np.array(mlx_default.S)
+    orthogonality_error = float(
+        np.max(
+            np.abs(
+                default_rotation.T @ default_rotation
+                - np.eye(default_rotation.shape[0], dtype=np.float32)
+            )
+        )
+    )
+    results["default_mlx_rotation"] = {
+        "orthogonality_max_abs_error": orthogonality_error,
+        "passed": bool(orthogonality_error < 1e-4),
+    }
+    print(
+        f"  orthogonality max abs error={orthogonality_error:.6f}  "
+        f"{'✅' if results['default_mlx_rotation']['passed'] else '⚠️'}"
+    )
+
     configs = [
         ("analytic", "rms"),
         ("uniform", "rms"),
@@ -93,6 +113,8 @@ def run():
 
     results["comparisons"] = comparisons
     results["mlx_backend_passed"] = bool(
+        results["default_mlx_rotation"]["passed"]
+        and
         all(item["recall_match"] for item in comparisons)
         and all(item["score_max_abs_diff"] < 1e-4 for item in comparisons)
     )
