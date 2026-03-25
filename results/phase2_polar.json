@@ -26,10 +26,10 @@
       "memory_ratio": 15.753846153846155,
       "reference_speed": {
         "benchmark_docs": 4096,
-        "dense_scan_ms": 0.2057500003138557,
-        "query_rotate_ms": 0.01089415978640318,
-        "polar_scan_ms": 9.167162500089034,
-        "scan_speedup": 0.022444240550100143
+        "dense_scan_ms": 0.23890500015113503,
+        "query_rotate_ms": 0.02197750029154122,
+        "polar_scan_ms": 18.191851659794338,
+        "scan_speedup": 0.013132527937171838
       },
       "cosine_mean": 0.8200214505195618,
       "mse": 0.0003515206335578114
@@ -50,10 +50,10 @@
       "memory_ratio": 15.753846153846155,
       "reference_speed": {
         "benchmark_docs": 4096,
-        "dense_scan_ms": 0.22513500007335097,
-        "query_rotate_ms": 0.01326332043390721,
-        "polar_scan_ms": 9.19296083971858,
-        "scan_speedup": 0.024489933547921314
+        "dense_scan_ms": 0.25082250009290874,
+        "query_rotate_ms": 0.014907500008121133,
+        "polar_scan_ms": 10.111716659739614,
+        "scan_speedup": 0.02480513532302315
       },
       "cosine_mean": 0.8891016840934753,
       "mse": 0.0002165983896702528
@@ -76,10 +76,10 @@
       "memory_ratio": 15.753846153846155,
       "reference_speed": {
         "benchmark_docs": 4096,
-        "dense_scan_ms": 0.2314558398211375,
-        "query_rotate_ms": 0.011135000386275351,
-        "polar_scan_ms": 9.754158339928836,
-        "scan_speedup": 0.023728940186839957
+        "dense_scan_ms": 0.2109916601330042,
+        "query_rotate_ms": 0.014865820412524045,
+        "polar_scan_ms": 10.495270839892328,
+        "scan_speedup": 0.02010349836147428
       },
       "cosine_mean": 0.8891016840934753,
       "mse": 0.0002165983896702528,
@@ -101,10 +101,10 @@
       "memory_ratio": 10.556701030927835,
       "reference_speed": {
         "benchmark_docs": 4096,
-        "dense_scan_ms": 0.23744666017591953,
-        "query_rotate_ms": 0.012309160083532333,
-        "polar_scan_ms": 8.853825000114739,
-        "scan_speedup": 0.026818540029065675
+        "dense_scan_ms": 0.20308749983087182,
+        "query_rotate_ms": 0.015763340052217245,
+        "polar_scan_ms": 12.390647499705665,
+        "scan_speedup": 0.016390386364852693
       },
       "cosine_mean": 0.9708584547042847,
       "mse": 5.691727710654959e-05
@@ -125,10 +125,10 @@
       "memory_ratio": 7.937984496124031,
       "reference_speed": {
         "benchmark_docs": 4096,
-        "dense_scan_ms": 0.21584665984846652,
-        "query_rotate_ms": 0.01220499980263412,
-        "polar_scan_ms": 9.306295840069652,
-        "scan_speedup": 0.023193616832930065
+        "dense_scan_ms": 0.22498584003187716,
+        "query_rotate_ms": 0.015943339676596224,
+        "polar_scan_ms": 11.250604160013609,
+        "scan_speedup": 0.019997667399188367
       },
       "cosine_mean": 0.9924306273460388,
       "mse": 1.478405738453148e-05
@@ -150,10 +150,10 @@
     "memory_ratio": 15.753846153846155,
     "reference_speed": {
       "benchmark_docs": 4096,
-      "dense_scan_ms": 0.2314558398211375,
-      "query_rotate_ms": 0.011135000386275351,
-      "polar_scan_ms": 9.754158339928836,
-      "scan_speedup": 0.023728940186839957
+      "dense_scan_ms": 0.2109916601330042,
+      "query_rotate_ms": 0.014865820412524045,
+      "polar_scan_ms": 10.495270839892328,
+      "scan_speedup": 0.02010349836147428
     },
     "cosine_mean": 0.8891016840934753,
     "mse": 0.0002165983896702528,
@@ -175,10 +175,10 @@
     "memory_ratio": 7.937984496124031,
     "reference_speed": {
       "benchmark_docs": 4096,
-      "dense_scan_ms": 0.21584665984846652,
-      "query_rotate_ms": 0.01220499980263412,
-      "polar_scan_ms": 9.306295840069652,
-      "scan_speedup": 0.023193616832930065
+      "dense_scan_ms": 0.22498584003187716,
+      "query_rotate_ms": 0.015943339676596224,
+      "polar_scan_ms": 11.250604160013609,
+      "scan_speedup": 0.019997667399188367
     },
     "cosine_mean": 0.9924306273460388,
     "mse": 1.478405738453148e-05
@@ -199,10 +199,10 @@
     "memory_ratio": 7.937984496124031,
     "reference_speed": {
       "benchmark_docs": 4096,
-      "dense_scan_ms": 0.21584665984846652,
-      "query_rotate_ms": 0.01220499980263412,
-      "polar_scan_ms": 9.306295840069652,
-      "scan_speedup": 0.023193616832930065
+      "dense_scan_ms": 0.22498584003187716,
+      "query_rotate_ms": 0.015943339676596224,
+      "polar_scan_ms": 11.250604160013609,
+      "scan_speedup": 0.019997667399188367
     },
     "cosine_mean": 0.9924306273460388,
     "mse": 1.478405738453148e-05

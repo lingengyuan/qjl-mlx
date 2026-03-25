@@ -1,0 +1,21 @@
+{
+  "comparisons": [
+    {
+      "polar_codebook": "analytic",
+      "residual_scale_mode": "rms",
+      "score_max_abs_diff": 1.7881393432617188e-07,
+      "score_mean_abs_diff": 4.8081080450401714e-08,
+      "recall_match": true,
+      "bits_per_dim": 3.060546875
+    },
+    {
+      "polar_codebook": "uniform",
+      "residual_scale_mode": "rms",
+      "score_max_abs_diff": 1.4901161193847656e-07,
+      "score_mean_abs_diff": 4.609425729995564e-08,
+      "recall_match": true,
+      "bits_per_dim": 3.060546875
+    }
+  ],
+  "mlx_backend_passed": true
+}

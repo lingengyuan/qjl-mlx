@@ -1,0 +1,199 @@
+{
+  "qjl_baseline": {
+    "recall": 0.8800000000000001,
+    "per_query": [
+      0.8,
+      0.8,
+      1.0,
+      0.8,
+      1.0
+    ]
+  },
+  "polar_2bit": [
+    {
+      "codebook": "analytic",
+      "recall": 0.8400000000000001,
+      "per_query": [
+        0.8,
+        0.8,
+        1.0,
+        0.8,
+        0.8
+      ]
+    },
+    {
+      "codebook": "uniform",
+      "recall": 0.8800000000000001,
+      "per_query": [
+        0.8,
+        0.8,
+        1.0,
+        0.8,
+        1.0
+      ]
+    }
+  ],
+  "turbo_configs": [
+    {
+      "polar_codebook": "analytic",
+      "residual_scale_mode": "rms",
+      "bits_per_dim": 3.060546875,
+      "recall": 0.8799999999999999,
+      "per_query": [
+        0.8,
+        1.0,
+        1.0,
+        0.8,
+        0.8
+      ],
+      "pack_roundtrip": true,
+      "memory_ratio": 10.448979591836734,
+      "reference_speed": {
+        "benchmark_docs": 2048,
+        "dense_scan_ms": 0.023911679163575172,
+        "query_rotate_ms": 0.011414999607950449,
+        "turbo_scan_ms": 5.326523320982233,
+        "scan_speedup": 0.004489171965019344
+      },
+      "cosine_mean": 0.9541369080543518,
+      "mse": 9.937626600731164e-05,
+      "gain_vs_analytic_2bit": 0.039999999999999813
+    },
+    {
+      "polar_codebook": "analytic",
+      "residual_scale_mode": "mean_abs",
+      "bits_per_dim": 3.060546875,
+      "recall": 0.8799999999999999,
+      "per_query": [
+        0.8,
+        1.0,
+        1.0,
+        0.8,
+        0.8
+      ],
+      "pack_roundtrip": true,
+      "memory_ratio": 10.448979591836734,
+      "reference_speed": {
+        "benchmark_docs": 2048,
+        "dense_scan_ms": 0.034658360527828336,
+        "query_rotate_ms": 0.015888320049270988,
+        "turbo_scan_ms": 5.456421680282801,
+        "scan_speedup": 0.00635184788834576
+      },
+      "cosine_mean": 0.9567853212356567,
+      "mse": 8.796889596851543e-05
+    },
+    {
+      "polar_codebook": "uniform",
+      "residual_scale_mode": "rms",
+      "bits_per_dim": 3.060546875,
+      "recall": 0.9199999999999999,
+      "per_query": [
+        0.8,
+        1.0,
+        1.0,
+        0.8,
+        1.0
+      ],
+      "pack_roundtrip": true,
+      "memory_ratio": 10.448979591836734,
+      "reference_speed": {
+        "benchmark_docs": 2048,
+        "dense_scan_ms": 0.037423319881781936,
+        "query_rotate_ms": 0.016248360043391585,
+        "turbo_scan_ms": 5.82215836038813,
+        "scan_speedup": 0.006427739948881627
+      },
+      "cosine_mean": 0.9172926545143127,
+      "mse": 0.00019160113879479468,
+      "gain_vs_best_polar_2bit": 0.039999999999999813
+    },
+    {
+      "polar_codebook": "uniform",
+      "residual_scale_mode": "mean_abs",
+      "bits_per_dim": 3.060546875,
+      "recall": 0.8800000000000001,
+      "per_query": [
+        0.8,
+        1.0,
+        1.0,
+        0.6,
+        1.0
+      ],
+      "pack_roundtrip": true,
+      "memory_ratio": 10.448979591836734,
+      "reference_speed": {
+        "benchmark_docs": 2048,
+        "dense_scan_ms": 0.0399750005453825,
+        "query_rotate_ms": 0.018226680113002658,
+        "turbo_scan_ms": 6.7988066805992275,
+        "scan_speedup": 0.005879708369919296
+      },
+      "cosine_mean": 0.9203289151191711,
+      "mse": 0.00016546306142117828
+    }
+  ],
+  "turbo_paper_aligned": {
+    "polar_codebook": "analytic",
+    "residual_scale_mode": "rms",
+    "bits_per_dim": 3.060546875,
+    "recall": 0.8799999999999999,
+    "per_query": [
+      0.8,
+      1.0,
+      1.0,
+      0.8,
+      0.8
+    ],
+    "pack_roundtrip": true,
+    "memory_ratio": 10.448979591836734,
+    "reference_speed": {
+      "benchmark_docs": 2048,
+      "dense_scan_ms": 0.023911679163575172,
+      "query_rotate_ms": 0.011414999607950449,
+      "turbo_scan_ms": 5.326523320982233,
+      "scan_speedup": 0.004489171965019344
+    },
+    "cosine_mean": 0.9541369080543518,
+    "mse": 9.937626600731164e-05,
+    "gain_vs_analytic_2bit": 0.039999999999999813
+  },
+  "turbo_best": {
+    "polar_codebook": "uniform",
+    "residual_scale_mode": "rms",
+    "bits_per_dim": 3.060546875,
+    "recall": 0.9199999999999999,
+    "per_query": [
+      0.8,
+      1.0,
+      1.0,
+      0.8,
+      1.0
+    ],
+    "pack_roundtrip": true,
+    "memory_ratio": 10.448979591836734,
+    "reference_speed": {
+      "benchmark_docs": 2048,
+      "dense_scan_ms": 0.037423319881781936,
+      "query_rotate_ms": 0.016248360043391585,
+      "turbo_scan_ms": 5.82215836038813,
+      "scan_speedup": 0.006427739948881627
+    },
+    "cosine_mean": 0.9172926545143127,
+    "mse": 0.00019160113879479468,
+    "gain_vs_best_polar_2bit": 0.039999999999999813
+  },
+  "best_polar_2bit": {
+    "codebook": "uniform",
+    "recall": 0.8800000000000001,
+    "per_query": [
+      0.8,
+      0.8,
+      1.0,
+      0.8,
+      1.0
+    ]
+  },
+  "mlx_validation_artifact": "results/phase3_turbo_mlx.json",
+  "phase3_reference_passed": true
+}

@@ -34,3 +34,5 @@
    - why the next phase is justified
 
 8. Before starting the next phase, read the latest handoff document and confirm that any open issues from the previous phase are either resolved, accepted, or explicitly deferred.
+
+9. If a target backend is missing a required operator, use the narrowest deterministic fallback possible, document the fallback in the phase handoff, and prove parity against the reference implementation before calling the backend ready.

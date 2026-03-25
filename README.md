@@ -12,7 +12,7 @@ First MLX / Apple Silicon native implementation of QJL ([arXiv:2406.03482](https
 |-------|-------------|--------|
 | Phase 1 | QJL PyTorch reference + validation harness | ✅ Complete |
 | Phase 2 | PolarQuant PyTorch reference + validation harness | ✅ Complete |
-| Phase 3 | Full TurboQuant + MLX native | Next |
+| Phase 3 | Full TurboQuant + MLX backend | ✅ Complete |
 | Phase 4 | Vector store integration | Planned |
 
 ## Current status
@@ -21,14 +21,19 @@ The repository currently contains:
 
 - a Phase 1 PyTorch QJL baseline at `src/qjl_torch.py`
 - a Phase 2 PyTorch PolarQuant baseline at `src/polar_quant.py`
-- validation scripts at `tests/test_qjl.py` and `tests/test_polar.py`
+- a Phase 3 PyTorch TurboQuant reference at `src/turbo_quant.py`
+- a Phase 3 MLX backend at `src/turbo_quant_mlx.py`
+- validation scripts at `tests/test_qjl.py`, `tests/test_polar.py`, `tests/test_turbo.py`, and `tests/test_turbo_mlx.py`
 
-On the local retrieval benchmark, the current PolarQuant reference reaches:
+On the local retrieval benchmark, the current references reach:
 
 - `84%` `Recall@5` at `~2.03 bits/dim` with the paper-aligned analytic codebook
 - `92%` `Recall@5` at `~3.03 bits/dim`
+- `92%` `Recall@5` at `~3.06 bits/dim` for the best current TurboQuant reference config
+- `88%` `Recall@5` for the paper-aligned TurboQuant reference config
+- `0.000000` max score diff between the MLX backend and the PyTorch TurboQuant reference on the local parity check
 
-The main open work is now Phase 3: combining PolarQuant with QJL residual correction and then moving the reference path into MLX / Apple Silicon optimized kernels.
+The validated TurboQuant path now exists in both PyTorch and MLX forms. The next roadmap target is Phase 4 vector-store integration.
 
 The GitHub repository is now published at `https://github.com/lingengyuan/qjl-mlx`.
 
@@ -38,6 +43,8 @@ The GitHub repository is now published at `https://github.com/lingengyuan/qjl-ml
 pip install -r requirements.txt
 python tests/test_qjl.py
 python tests/test_polar.py
+python tests/test_turbo.py
+python tests/test_turbo_mlx.py
 ```
 
 ## References
