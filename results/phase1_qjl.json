@@ -1,0 +1,132 @@
+{
+  "unbiased": true,
+  "recall_1bit": 0.8800000000000001,
+  "hybrid_sweep": [
+    {
+      "mode": "global",
+      "n_outliers": 64,
+      "bits_per_dim": 2.9375,
+      "recall": 0.6,
+      "per_query": [
+        0.8,
+        0.4,
+        0.8,
+        0.4,
+        0.6
+      ]
+    },
+    {
+      "mode": "global",
+      "n_outliers": 128,
+      "bits_per_dim": 4.875,
+      "recall": 0.68,
+      "per_query": [
+        0.6,
+        0.8,
+        0.8,
+        0.6,
+        0.6
+      ]
+    },
+    {
+      "mode": "global",
+      "n_outliers": 256,
+      "bits_per_dim": 8.75,
+      "recall": 0.8799999999999999,
+      "per_query": [
+        0.8,
+        1.0,
+        1.0,
+        0.8,
+        0.8
+      ]
+    },
+    {
+      "mode": "per_vector",
+      "n_outliers": 64,
+      "bits_per_dim": 3.625,
+      "recall": 0.76,
+      "per_query": [
+        0.8,
+        0.6,
+        0.8,
+        0.6,
+        1.0
+      ]
+    },
+    {
+      "mode": "per_vector",
+      "n_outliers": 128,
+      "bits_per_dim": 6.25,
+      "recall": 0.8400000000000001,
+      "per_query": [
+        1.0,
+        0.8,
+        0.8,
+        0.6,
+        1.0
+      ]
+    },
+    {
+      "mode": "per_vector",
+      "n_outliers": 256,
+      "bits_per_dim": 11.5,
+      "recall": 0.9199999999999999,
+      "per_query": [
+        1.0,
+        0.8,
+        1.0,
+        1.0,
+        0.8
+      ]
+    }
+  ],
+  "hybrid_global_budget": {
+    "mode": "global",
+    "n_outliers": 64,
+    "bits_per_dim": 2.9375,
+    "recall": 0.6,
+    "per_query": [
+      0.8,
+      0.4,
+      0.8,
+      0.4,
+      0.6
+    ]
+  },
+  "hybrid_best_global": {
+    "mode": "global",
+    "n_outliers": 256,
+    "bits_per_dim": 8.75,
+    "recall": 0.8799999999999999,
+    "per_query": [
+      0.8,
+      1.0,
+      1.0,
+      0.8,
+      0.8
+    ]
+  },
+  "hybrid_best_per_vector": {
+    "mode": "per_vector",
+    "n_outliers": 256,
+    "bits_per_dim": 11.5,
+    "recall": 0.9199999999999999,
+    "per_query": [
+      1.0,
+      0.8,
+      1.0,
+      1.0,
+      0.8
+    ]
+  },
+  "pack_roundtrip": true,
+  "memory_ratio": 32.0,
+  "reference_speed": {
+    "benchmark_docs": 8192,
+    "dense_scan_ms": 0.4892570851370693,
+    "query_rotate_ms": 0.010791670065373182,
+    "qjl_scan_ms": 0.485101670055883,
+    "scan_speedup": 1.0085660704501545
+  }
+}
