@@ -11,15 +11,24 @@ First MLX / Apple Silicon native implementation of QJL ([arXiv:2406.03482](https
 | Phase | Description | Status |
 |-------|-------------|--------|
 | Phase 1 | QJL PyTorch reference + validation harness | ✅ Complete |
-| Phase 2 | PolarQuant implementation | Next |
-| Phase 3 | Full TurboQuant + MLX native | Planned |
+| Phase 2 | PolarQuant PyTorch reference + validation harness | ✅ Complete |
+| Phase 3 | Full TurboQuant + MLX native | Next |
 | Phase 4 | Vector store integration | Planned |
 
 ## Current status
 
-The repository currently contains the Phase 1 PyTorch QJL baseline plus a validation script at `tests/test_qjl.py`.
+The repository currently contains:
 
-The main open issue is the hybrid QJL "3-bit" path: under a near-`3 bits/dim` global outlier budget, recall still trails the 1-bit baseline. That makes `PolarQuant` the next meaningful algorithmic step, while MLX / bit-packed kernels remain the path to runtime speedups.
+- a Phase 1 PyTorch QJL baseline at `src/qjl_torch.py`
+- a Phase 2 PyTorch PolarQuant baseline at `src/polar_quant.py`
+- validation scripts at `tests/test_qjl.py` and `tests/test_polar.py`
+
+On the local retrieval benchmark, the current PolarQuant reference reaches:
+
+- `84%` `Recall@5` at `~2.03 bits/dim` with the paper-aligned analytic codebook
+- `92%` `Recall@5` at `~3.03 bits/dim`
+
+The main open work is now Phase 3: combining PolarQuant with QJL residual correction and then moving the reference path into MLX / Apple Silicon optimized kernels.
 
 The GitHub repository is now published at `https://github.com/lingengyuan/qjl-mlx`.
 
@@ -28,6 +37,7 @@ The GitHub repository is now published at `https://github.com/lingengyuan/qjl-ml
 ```bash
 pip install -r requirements.txt
 python tests/test_qjl.py
+python tests/test_polar.py
 ```
 
 ## References
