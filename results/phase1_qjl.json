@@ -124,9 +124,9 @@
   "memory_ratio": 32.0,
   "reference_speed": {
     "benchmark_docs": 8192,
-    "dense_scan_ms": 1.675004374992568,
-    "query_rotate_ms": 0.10062437504529953,
-    "qjl_scan_ms": 1.7623381249723025,
-    "scan_speedup": 0.9504443847964152
+    "dense_scan_ms": 0.4244166650096304,
+    "query_rotate_ms": 0.00803603999884217,
+    "qjl_scan_ms": 0.43003708500691573,
+    "scan_speedup": 0.986930382998957
   }
 }

@@ -1,0 +1,53 @@
+{
+  "n_docs": 1000,
+  "n_queries": 50,
+  "dim": 1024,
+  "methods": [
+    {
+      "name": "QJL 1-bit",
+      "recall_at_1": 0.28,
+      "recall_at_5": 0.33599999999999997,
+      "recall_at_10": 0.37599999999999995,
+      "pearson_correlation": 0.7962781539419637,
+      "bias": -5.425443669082597e-05,
+      "bits_per_dim": 1.0
+    },
+    {
+      "name": "PolarQuant 2-bit",
+      "recall_at_1": 0.38,
+      "recall_at_5": 0.46399999999999997,
+      "recall_at_10": 0.528,
+      "pearson_correlation": 0.8898593417874403,
+      "bias": 1.633749889151659e-05,
+      "bits_per_dim": 2.029296875
+    },
+    {
+      "name": "PolarQuant 3-bit",
+      "recall_at_1": 0.64,
+      "recall_at_5": 0.716,
+      "recall_at_10": 0.736,
+      "pearson_correlation": 0.9713484738150997,
+      "bias": -1.4394905520020984e-05,
+      "bits_per_dim": 3.0283203125
+    },
+    {
+      "name": "TURBOQUANTmse 3-bit",
+      "recall_at_1": 0.64,
+      "recall_at_5": 0.716,
+      "recall_at_10": 0.736,
+      "pearson_correlation": 0.9713484738150997,
+      "bias": -1.4394905520020984e-05,
+      "bits_per_dim": 3.0283203125
+    },
+    {
+      "name": "TURBOQUANTprod 3-bit",
+      "recall_at_1": 0.42,
+      "recall_at_5": 0.48800000000000004,
+      "recall_at_10": 0.5539999999999999,
+      "pearson_correlation": 0.9032229500555468,
+      "bias": 1.0211096196144354e-05,
+      "bits_per_dim": 3.029296875
+    }
+  ],
+  "passed": true
+}

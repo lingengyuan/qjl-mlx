@@ -1,24 +1,29 @@
 """
 TurboQuant MLX reference backend.
 
-This backend mirrors the PyTorch TurboQuant reference closely enough to compare
-quality and scores on Apple Silicon. Fixed codebooks are still generated from
-NumPy tables at initialization time, while rotation initialization, angle
-bucketization, decode, and scoring run through MLX.
+Two modes matching the paper's two variants (arXiv:2504.19874):
+
+  mode="mse"  → TURBOQUANTmse (Algorithm 1): all bits to PolarQuant.
+  mode="prod" → TURBOQUANTprod (Algorithm 2): PolarQuant (b-1 bits) +
+                QJL residual (1 bit) with an independent random rotation.
+
+Fixed codebooks are generated from NumPy tables at initialization time.
+Rotation initialization, angle bucketization, decode, and scoring run
+through MLX.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Union
 
 import mlx.core as mx
 import numpy as np
 
 
 PolarCodebook = Literal["analytic", "uniform"]
-ResidualScaleMode = Literal["rms", "mean_abs"]
+TurboMode = Literal["mse", "prod"]
 
 
 @dataclass(frozen=True)
@@ -28,11 +33,20 @@ class PolarCompressedMLX:
 
 
 @dataclass(frozen=True)
-class TurboCompressedMLX:
+class TurboCompressedMSEMLX:
+    """TURBOQUANTmse: pure PolarQuant, no residual (Algorithm 1)."""
     polar: PolarCompressedMLX
-    residual_signs: object
-    residual_scale: object
-    residual_scale_mode: ResidualScaleMode
+
+
+@dataclass(frozen=True)
+class TurboCompressedProdMLX:
+    """TURBOQUANTprod: PolarQuant + independent QJL residual (Algorithm 2)."""
+    polar: PolarCompressedMLX
+    qjl_signs: object   # sign(S_qjl @ residual), shape (N, padded_dim)
+    gamma: float         # sqrt(π/2) / padded_dim, fixed global constant
+
+
+TurboCompressedMLX = Union[TurboCompressedMSEMLX, TurboCompressedProdMLX]
 
 
 class TurboQuantMLXCompressor:
@@ -40,10 +54,11 @@ class TurboQuantMLXCompressor:
         self,
         dim: int,
         total_bits: int = 3,
+        mode: TurboMode = "mse",
         seed: int = 42,
         polar_codebook: PolarCodebook = "analytic",
-        residual_scale_mode: ResidualScaleMode = "rms",
         rotation_matrix: np.ndarray | None = None,
+        qjl_rotation_matrix: np.ndarray | None = None,
         codebook_grid_size: int = 20001,
     ):
         if total_bits < 2:
@@ -52,12 +67,14 @@ class TurboQuantMLXCompressor:
         self.dim = dim
         self.padded_dim = 1 << (max(1, dim) - 1).bit_length()
         self.total_bits = total_bits
-        self.angle_bits = total_bits - 1
-        self.n_bins = 2 ** self.angle_bits
+        self.mode = mode
         self.seed = seed
         self.polar_codebook = polar_codebook
-        self.residual_scale_mode = residual_scale_mode
         self.codebook_grid_size = codebook_grid_size
+
+        polar_angle_bits = total_bits if mode == "mse" else total_bits - 1
+        self.angle_bits = polar_angle_bits
+        self.n_bins = 2 ** self.angle_bits
         self.level_sizes = self._compute_level_sizes(self.padded_dim)
         self.total_angles = sum(self.level_sizes)
 
@@ -69,6 +86,14 @@ class TurboQuantMLXCompressor:
 
         self.S_T = mx.transpose(self.S, (1, 0))
         self.angle_boundaries, self.angle_centers = self._build_angle_codebooks()
+
+        if mode == "prod":
+            if qjl_rotation_matrix is not None:
+                self.S_qjl = mx.array(np.asarray(qjl_rotation_matrix, dtype=np.float32))
+            else:
+                self.S_qjl = self._build_rotation_matrix(self.padded_dim, seed + 1)
+            self.S_qjl_T = mx.transpose(self.S_qjl, (1, 0))
+            self.gamma = float(np.sqrt(np.pi / 2)) / self.padded_dim
 
     @staticmethod
     def _compute_level_sizes(padded_dim: int) -> tuple[int, ...]:
@@ -98,18 +123,40 @@ class TurboQuantMLXCompressor:
         return boundaries, centers
 
     def _build_analytic_level_codebook(self, level: int) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Build angle codebook using Lloyd-Max optimization over the analytic
+        per-level angle density from PolarQuant (arXiv:2502.02617, Section 3).
+        """
         grid = np.linspace(0.0, math.pi / 2, self.codebook_grid_size, dtype=np.float64)
+        delta = grid[1] - grid[0]
         power = (2 ** (level - 1)) - 1
         pdf = np.sin(2 * grid) ** power
-        delta = grid[1] - grid[0]
-        cdf = np.concatenate([[0.0], np.cumsum((pdf[1:] + pdf[:-1]) * 0.5 * delta)])
-        cdf /= cdf[-1]
+        pdf_norm = pdf / (np.trapezoid(pdf, grid) + 1e-30)
 
-        quantiles = np.linspace(0.0, 1.0, self.n_bins + 1)
-        mid_quantiles = (np.arange(self.n_bins) + 0.5) / self.n_bins
-        boundaries = np.interp(quantiles, cdf, grid).astype(np.float32, copy=False)
-        centers = np.interp(mid_quantiles, cdf, grid).astype(np.float32, copy=False)
-        return boundaries, centers
+        # Initialize: equal-quantile as Lloyd-Max starting point
+        cdf = np.concatenate([[0.0], np.cumsum((pdf_norm[1:] + pdf_norm[:-1]) * 0.5 * delta)])
+        cdf /= cdf[-1]
+        boundaries = np.interp(np.linspace(0.0, 1.0, self.n_bins + 1), cdf, grid)
+
+        # Lloyd-Max iteration
+        centers = np.zeros(self.n_bins, dtype=np.float64)
+        for _ in range(100):
+            for i in range(self.n_bins):
+                mask = (grid >= boundaries[i]) & (grid <= boundaries[i + 1])
+                denom = np.trapezoid(pdf_norm[mask], grid[mask])
+                numer = np.trapezoid(grid[mask] * pdf_norm[mask], grid[mask])
+                centers[i] = numer / denom if denom > 1e-30 else (boundaries[i] + boundaries[i + 1]) / 2
+
+            new_boundaries = np.empty_like(boundaries)
+            new_boundaries[0] = 0.0
+            new_boundaries[-1] = math.pi / 2
+            new_boundaries[1:-1] = (centers[:-1] + centers[1:]) / 2
+
+            if np.max(np.abs(new_boundaries - boundaries)) < 1e-9:
+                break
+            boundaries = new_boundaries
+
+        return boundaries.astype(np.float32), centers.astype(np.float32)
 
     def _pad(self, embeddings):
         if embeddings.shape[1] == self.padded_dim:
@@ -140,14 +187,8 @@ class TurboQuantMLXCompressor:
         signs = mx.sign(tensor)
         return mx.where(signs == 0, mx.array(1.0, dtype=signs.dtype), signs)
 
-    def _residual_scale(self, residual_rotated):
-        if self.residual_scale_mode == "rms":
-            return mx.sqrt(mx.mean(residual_rotated * residual_rotated, axis=1))
-        if self.residual_scale_mode == "mean_abs":
-            return mx.mean(mx.abs(residual_rotated), axis=1)
-        raise ValueError(f"Unsupported residual_scale_mode: {self.residual_scale_mode}")
-
-    def compress(self, embeddings) -> TurboCompressedMLX:
+    def _compress_polar(self, embeddings):
+        """Run the PolarQuant compression pipeline, return (polar, rotated)."""
         rotated = self._rotate(embeddings)
         current = rotated
         angle_codes = []
@@ -165,19 +206,31 @@ class TurboQuantMLXCompressor:
             angle_codes=mx.concatenate(angle_codes, axis=1),
             norms=mx.reshape(current, (current.shape[0],)),
         )
+        return polar, rotated
+
+    def compress(self, embeddings) -> TurboCompressedMLX:
+        polar, rotated = self._compress_polar(embeddings)
+
+        if self.mode == "mse":
+            compressed = TurboCompressedMSEMLX(polar=polar)
+            mx.eval(compressed.polar.angle_codes, compressed.polar.norms)
+            return compressed
+
+        # mode == "prod": PolarQuant + independent QJL residual
         polar_reconstruction = self.decode_rotated_polar(polar)
-        residual_rotated = rotated - polar_reconstruction
-        compressed = TurboCompressedMLX(
+        residual = rotated - polar_reconstruction
+        residual_qjl = residual @ self.S_qjl_T
+        qjl_signs = self._to_signs(residual_qjl)
+
+        compressed = TurboCompressedProdMLX(
             polar=polar,
-            residual_signs=self._to_signs(residual_rotated),
-            residual_scale=self._residual_scale(residual_rotated),
-            residual_scale_mode=self.residual_scale_mode,
+            qjl_signs=qjl_signs,
+            gamma=self.gamma,
         )
         mx.eval(
             compressed.polar.angle_codes,
             compressed.polar.norms,
-            compressed.residual_signs,
-            compressed.residual_scale,
+            compressed.qjl_signs,
         )
         return compressed
 
@@ -198,10 +251,12 @@ class TurboQuantMLXCompressor:
 
         return current[:, :self.padded_dim]
 
-    def _decoded_residual(self, compressed: TurboCompressedMLX):
-        return compressed.residual_signs * mx.reshape(compressed.residual_scale, (-1, 1))
+    def _decoded_residual(self, compressed: TurboCompressedProdMLX):
+        return compressed.gamma * (compressed.qjl_signs @ self.S_qjl)
 
     def decode_rotated(self, compressed: TurboCompressedMLX):
+        if isinstance(compressed, TurboCompressedMSEMLX):
+            return self.decode_rotated_polar(compressed.polar)
         return self.decode_rotated_polar(compressed.polar) + self._decoded_residual(compressed)
 
     def decode(self, compressed: TurboCompressedMLX):
@@ -210,18 +265,36 @@ class TurboQuantMLXCompressor:
 
     def score_rotated_query(self, rotated_query, compressed: TurboCompressedMLX):
         polar_scores = self.decode_rotated_polar(compressed.polar) @ rotated_query
-        residual_scores = self._decoded_residual(compressed) @ rotated_query
-        return polar_scores + residual_scores
+        if isinstance(compressed, TurboCompressedMSEMLX):
+            return polar_scores
+        # prod: polar + QJL asymmetric estimator
+        q_qjl = rotated_query @ self.S_qjl_T
+        qjl_scores = compressed.qjl_signs @ q_qjl
+        return polar_scores + qjl_scores * compressed.gamma
 
     def inner_product(self, query, compressed: TurboCompressedMLX):
         return self.score_rotated_query(self.rotate_query(query), compressed)
 
-    def theoretical_bits_per_dim(self, residual_scale_bits: int = 32) -> float:
+    def theoretical_bits_per_dim(self) -> float:
         polar_bits = (self.total_angles * self.angle_bits + 32) / self.dim
-        correction_bits = (self.padded_dim + residual_scale_bits) / self.dim
+        if self.mode == "mse":
+            return polar_bits
+        # prod: polar bits + 1 QJL sign bit per padded dimension
+        correction_bits = self.padded_dim / self.dim
         return polar_bits + correction_bits
+
     @staticmethod
     def _build_rotation_matrix(dim: int, seed: int):
+        """
+        Build random orthogonal matrix using MLX.
+
+        NOTE: mlx.linalg.qr is not available on the default GPU device in
+        current MLX versions (0.x as of 2026-03). Forced to run on CPU.
+        On Apple Silicon (unified memory), this involves no data copy.
+        Track: https://github.com/ml-explore/mlx/issues
+
+        Observed orthogonality max abs error: ~1.67e-6 (< 1e-4 tolerance).
+        """
         original_device = mx.default_device()
         rng = np.random.default_rng(seed)
         sample = rng.standard_normal((dim, dim), dtype=np.float32)

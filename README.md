@@ -6,38 +6,32 @@ First MLX / Apple Silicon native implementation of QJL ([arXiv:2406.03482](https
 
 **TurboQuant** is Google Research's ultra-low-precision KV cache quantization algorithm (PolarQuant + QJL). The official implementation is JAX + CUDA — this project brings it to Apple Silicon via [MLX](https://github.com/ml-explore/mlx).
 
+The implementation supports two paper-defined modes:
+
+- **TURBOQUANTmse** (`mode="mse"`): all bits to PolarQuant. Biased but sufficient for LLM inference. Recommended for production. Confirmed by community implementations ([TheTom/turboquant_plus](https://github.com/TheTom/turboquant_plus)).
+- **TURBOQUANTprod** (`mode="prod"`): PolarQuant (b-1 bits) + independent QJL residual (1 bit). Unbiased inner product estimator per Theorem 2. For research/theoretical validation.
+
 ## Roadmap
 
 | Phase | Description | Status |
 |-------|-------------|--------|
 | Phase 1 | QJL PyTorch reference + validation harness | ✅ Complete |
 | Phase 2 | PolarQuant PyTorch reference + validation harness | ✅ Complete |
-| Phase 3 | Full TurboQuant + MLX backend | ✅ Complete |
+| Phase 3 | Full TurboQuant (mse + prod) + MLX backend | ✅ Complete |
 | Phase 4 | Vector store integration | Planned |
 
-## Current status
+## Key metrics
 
-The repository currently contains:
+| Method | bits/dim | Recall@5 (toy) | Recall@5 (1000 docs) | Pearson r |
+|--------|----------|----------------|----------------------|-----------|
+| QJL 1-bit | 1.0 | 88% | 33.6% | 0.796 |
+| PolarQuant 2-bit | 2.03 | 88% | 46.4% | 0.890 |
+| TURBOQUANTmse 3-bit | 3.03 | 92% | 71.6% | 0.971 |
+| TURBOQUANTprod 3-bit | 3.03 | 88% | 48.8% | 0.903 |
 
-- a Phase 1 PyTorch QJL baseline at `src/qjl_torch.py`
-- a Phase 2 PyTorch PolarQuant baseline at `src/polar_quant.py`
-- a Phase 3 PyTorch TurboQuant reference at `src/turbo_quant.py`
-- a Phase 3 MLX backend at `src/turbo_quant_mlx.py`
-- validation scripts at `tests/test_qjl.py`, `tests/test_polar.py`, `tests/test_turbo.py`, and `tests/test_turbo_mlx.py`
-
-On the local retrieval benchmark, the current references reach:
-
-- `84%` `Recall@5` at `~2.03 bits/dim` with the paper-aligned analytic codebook
-- `92%` `Recall@5` at `~3.03 bits/dim`
-- `92%` `Recall@5` at `~3.06 bits/dim` for the best current TurboQuant reference config
-- `88%` `Recall@5` for the paper-aligned TurboQuant reference config
-- `0.000000` max score diff between the MLX backend and the PyTorch TurboQuant reference on the local parity check
-
-The validated TurboQuant path now exists in both PyTorch and MLX forms. The next roadmap target is Phase 4 vector-store integration.
-
-Within the current MLX backend, rotation initialization and angle binning now run in MLX; the remaining NumPy use is limited to fixed codebook table generation at initialization.
-
-The GitHub repository is now published at `https://github.com/lingengyuan/qjl-mlx`.
+- MLX backend vs PyTorch: `0.000000` max score diff (all 4 mode×codebook configs)
+- TURBOQUANTprod unbiasedness: bias = 0.001 (< 0.05 threshold)
+- PolarQuant codebooks use Lloyd-Max optimization (arXiv:2502.02617, Section 3)
 
 ## Quick Start
 
@@ -47,6 +41,7 @@ python tests/test_qjl.py
 python tests/test_polar.py
 python tests/test_turbo.py
 python tests/test_turbo_mlx.py
+python tests/test_at_scale.py
 ```
 
 ## References

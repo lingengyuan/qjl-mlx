@@ -107,17 +107,48 @@ class PolarQuantCompressor:
         return boundaries, centers
 
     def _build_analytic_level_codebook(self, level: int) -> tuple[torch.Tensor, torch.Tensor]:
-        grid = np.linspace(0.0, math.pi / 2, self.codebook_grid_size)
+        """
+        Build angle codebook using Lloyd-Max optimization over the analytic
+        per-level angle density from PolarQuant (arXiv:2502.02617, Section 3).
+
+        Angle distribution:
+          Level 1:    uniform on [0, 2π)
+          Level k>1:  proportional to sin(2θ)^(2^(k-1) - 1) on [0, π/2]
+
+        Lloyd-Max finds MSE-optimal boundaries and centroids, strictly better
+        than equal-quantile partitioning.
+        """
+        grid = np.linspace(0.0, math.pi / 2, self.codebook_grid_size, dtype=np.float64)
+        delta = grid[1] - grid[0]
         power = (2 ** (level - 1)) - 1
         pdf = np.sin(2 * grid) ** power
-        delta = grid[1] - grid[0]
-        cdf = np.concatenate([[0.0], np.cumsum((pdf[1:] + pdf[:-1]) * 0.5 * delta)])
-        cdf /= cdf[-1]
+        pdf_norm = pdf / (np.trapezoid(pdf, grid) + 1e-30)
 
-        quantiles = np.linspace(0.0, 1.0, self.n_bins + 1)
-        mid_quantiles = (np.arange(self.n_bins) + 0.5) / self.n_bins
-        boundaries = np.interp(quantiles, cdf, grid)
-        centers = np.interp(mid_quantiles, cdf, grid)
+        # Initialize: equal-quantile as Lloyd-Max starting point
+        cdf = np.concatenate([[0.0], np.cumsum((pdf_norm[1:] + pdf_norm[:-1]) * 0.5 * delta)])
+        cdf /= cdf[-1]
+        boundaries = np.interp(np.linspace(0.0, 1.0, self.n_bins + 1), cdf, grid)
+
+        # Lloyd-Max iteration
+        centers = np.zeros(self.n_bins, dtype=np.float64)
+        for _ in range(100):
+            # Step 1: update centers (pdf-weighted centroid per bin)
+            for i in range(self.n_bins):
+                mask = (grid >= boundaries[i]) & (grid <= boundaries[i + 1])
+                denom = np.trapezoid(pdf_norm[mask], grid[mask])
+                numer = np.trapezoid(grid[mask] * pdf_norm[mask], grid[mask])
+                centers[i] = numer / denom if denom > 1e-30 else (boundaries[i] + boundaries[i + 1]) / 2
+
+            # Step 2: update boundaries (midpoint of adjacent centroids)
+            new_boundaries = np.empty_like(boundaries)
+            new_boundaries[0] = 0.0
+            new_boundaries[-1] = math.pi / 2
+            new_boundaries[1:-1] = (centers[:-1] + centers[1:]) / 2
+
+            if np.max(np.abs(new_boundaries - boundaries)) < 1e-9:
+                break
+            boundaries = new_boundaries
+
         return (
             torch.tensor(boundaries, dtype=torch.float32),
             torch.tensor(centers, dtype=torch.float32),
@@ -190,6 +221,25 @@ class PolarQuantCompressor:
         return rotated @ self.S
 
     def score_rotated_query(self, rotated_query: torch.Tensor, compressed: PolarCompressed) -> torch.Tensor:
+        """
+        Reference scoring: DECODE full vector, then DOT PRODUCT.
+
+        ⚠️  PERFORMANCE NOTE — this is ~40-200x slower than dense scan:
+          Reference path:  decode full vector → dot product
+          Paper fast path: pre-rotate query once → table lookup + dot (no decode)
+          Speedup source:  https://arxiv.org/abs/2504.19874, Section 4
+
+        ⚠️  ROPE INCOMPATIBILITY NOTE:
+          The paper's "pre-rotate queries" approach does NOT work when keys have
+          RoPE positional embeddings, because the TurboQuant rotation (Π) and
+          RoPE rotation do not commute (Π·RoPE ≠ RoPE·Π).
+          Confirmed by TheTom: https://github.com/TheTom/turboquant_plus
+            "Pre-rotate-queries was abandoned after discovering WHT and RoPE don't commute."
+          For LLM KV cache use, rotation must be applied before RoPE, not to queries.
+
+        For the reference implementation (vector retrieval, no RoPE), decode-then-dot
+        is correct and sufficient.
+        """
         decoded = self.decode_rotated(compressed)
         return decoded @ rotated_query
 

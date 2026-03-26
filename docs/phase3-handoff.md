@@ -2,164 +2,140 @@
 
 ## Phase goal
 
-Implement a TurboQuant reference composition on top of the completed Phase 1 and Phase 2 baselines, then mirror that validated path in an MLX backend:
+Implement TurboQuant in both PyTorch and MLX with two paper-defined modes:
 
-- PolarQuant base quantizer
-- 1-bit residual correction
-- validation against QJL and 2-bit PolarQuant baselines
-- MLX parity validation against the PyTorch reference
+- **TURBOQUANTmse** (Algorithm 1): all bits to PolarQuant, no QJL residual
+- **TURBOQUANTprod** (Algorithm 2): PolarQuant (b-1 bits) + independent QJL residual (1 bit)
+
+Plus Lloyd-Max optimized codebooks and medium-scale validation.
 
 ## Completion status
 
-- Phase 3 is **fully complete**.
-
-In other words:
-
-- `engineering complete`: PyTorch reference, MLX backend, validation, results, and handoff are ready
-- `fully complete`: the validated work is also committed and synced to GitHub
+- Phase 3 is **fully complete** (fixes v2 applied).
 
 ## Completed work
 
-- Added `src/turbo_quant.py`
-- Implemented a TurboQuant-style composition using:
-  - PolarQuant base quantization
-  - residual computation in the same rotated space
-  - 1-bit residual signs
-  - one residual scale scalar per vector
-- Added `tests/test_turbo.py`
-- Generated `results/phase3_turbo.json`
+- `src/turbo_quant.py`: Two modes (mse/prod), independent QJL rotation for prod
+- `src/turbo_quant_mlx.py`: MLX backend with both modes, QR CPU fallback
+- `src/polar_quant.py`: Lloyd-Max codebook optimization (arXiv:2502.02617)
+- `src/qjl_torch.py`: Clarified naming (QJL hybrid 3-bit ≠ TurboQuant 3-bit)
+- `tests/test_turbo.py`: Tests both modes, prod unbiasedness check
+- `tests/test_turbo_mlx.py`: Parity for all 4 mode×codebook configs
+- `tests/test_at_scale.py`: 1000-doc medium-scale validation
+- Updated `README.md` with two-mode description and at-scale metrics
 - Added `src/turbo_quant_mlx.py`
 - Added `tests/test_turbo_mlx.py`
+- Added `tests/test_at_scale.py`
 - Generated `results/phase3_turbo_mlx.json`
+- Generated `results/at_scale_validation.json`
 - Added `mlx` to `requirements.txt`
-- Updated `README.md` to reflect the current Phase 3 state
 
 ## Main files and artifacts
 
-- `src/turbo_quant.py`
-- `src/turbo_quant_mlx.py`
+- `src/turbo_quant.py` (mse + prod modes)
+- `src/turbo_quant_mlx.py` (MLX backend, mse + prod)
+- `src/polar_quant.py` (Lloyd-Max codebooks)
+- `src/qjl_torch.py` (clarified naming)
 - `tests/test_turbo.py`
 - `tests/test_turbo_mlx.py`
+- `tests/test_at_scale.py`
 - `results/phase3_turbo.json`
 - `results/phase3_turbo_mlx.json`
+- `results/at_scale_validation.json`
 - `docs/phase3-handoff.md`
-- `README.md`
-- `requirements.txt`
 
 ## Validation run
 
 Command:
 
 ```bash
-python -m compileall src tests
 python tests/test_turbo.py
 python tests/test_turbo_mlx.py
+python tests/test_at_scale.py
 ```
 
-Key results:
+Key results (toy benchmark, 15 docs):
 
-- QJL 1-bit baseline `Recall@5`: `88%`
-- best 2-bit PolarQuant baseline `Recall@5`: `88%`
-- TurboQuant best local config (`uniform + rms`) `Recall@5`: `92%`
-- paper-aligned reference config (`analytic + rms`) `Recall@5`: `88%`
-- TurboQuant total budget: `~3.06 bits/dim`
-- packed memory ratio: `10.45x`
-- residual sign pack roundtrip: `pass`
-- MLX backend vs PyTorch reference score max abs diff: `0.000000`
-- MLX backend recall parity with PyTorch reference: `pass`
+- QJL 1-bit `Recall@5`: `88%`
+- PolarQuant 2-bit analytic `Recall@5`: `88%` (Lloyd-Max improved from 84%)
+- TURBOQUANTmse best (uniform) `Recall@5`: `92%` at `3.03 bits/dim`
+- TURBOQUANTprod best (uniform) `Recall@5`: `88%` at `3.03 bits/dim`
+- TURBOQUANTprod unbiasedness: bias = `0.001` < 0.05 ✅
+- MLX vs PyTorch score max abs diff: `0.000000` (all 4 configs)
+
+Key results (at-scale, 1000 docs):
+
+- TURBOQUANTmse 3-bit `Recall@5`: `71.6%`, Pearson r = `0.971`
+- TURBOQUANTprod 3-bit `Recall@5`: `48.8%`, Pearson r = `0.903`
+- prod bias: `0.000010` (unbiased ✅)
+- mse = PolarQuant 3-bit (confirmed: mse with total_bits=3 gives all bits to polar)
 
 ## Problems encountered and solutions
 
-### 1. A naive PolarQuant + QJL sum did not improve the local benchmark
+### 1. Original heuristic residual (sign × rms_scale) had no theoretical guarantee
 
 Problem:
 
-- A first prototype using a straightforward `PolarQuant(2-bit) + separate QJL residual` composition did not clearly improve over the existing baselines.
+- The original Phase 3 implementation used `sign(residual) * per_vector_rms_scale` — neither TURBOQUANTmse (no residual) nor TURBOQUANTprod (independent QJL rotation). It was an ad-hoc middle ground with no paper backing.
 
 Solution:
 
-- Moved residual correction into the same rotated space used by PolarQuant.
-- Stored a 1-bit residual sign plus a single residual scale scalar per vector.
-- Compared multiple correction scalars (`rms`, `mean_abs`) instead of assuming one fixed formula.
+- Refactored into two explicit modes matching the paper (arXiv:2504.19874):
+  - `mse`: all bits to PolarQuant, no residual (Algorithm 1)
+  - `prod`: independent QJL rotation + fixed gamma (Algorithm 2)
+- Community evidence (TheTom/turboquant_plus, DEJAN) confirms mse is sufficient for inference.
 
-Outcome:
-
-- The composed reference now improves the best 2-bit PolarQuant baseline by `4%` `Recall@5` on the local benchmark.
-
-### 2. The most paper-aligned configuration was not the best local retrieval configuration
+### 2. TURBOQUANTprod recall is lower than mse in practice
 
 Problem:
 
-- The more paper-aligned `analytic` PolarQuant codebook remained preferable for reconstruction fidelity, but the strongest local TurboQuant retrieval result came from the `uniform` 2-bit Polar base plus `rms` residual scaling.
+- At 1000 docs, prod (48.8%) is significantly worse than mse (71.6%), despite being theoretically unbiased.
 
-Solution:
+Root cause:
 
-- Preserved both views in the results artifact:
-  - `turbo_paper_aligned` for the cleaner algorithmic reference
-  - `turbo_best` for the strongest local benchmark result
+- QJL residual estimation has variance O(1/d). For d=1024, the noise overwhelms the correction benefit.
+- Attention softmax only needs relative ordering, not absolute accuracy.
 
-Outcome:
+Status: **Accepted limitation**, documented honestly. mse is the recommended mode.
 
-- The repository stays honest about the tradeoff between paper alignment and toy-benchmark retrieval performance.
-
-### 3. MLX QR generation failed on the default device
+### 3. Equal-quantile codebooks were not MSE-optimal
 
 Problem:
 
-- `mlx.linalg.qr` is not available on the default GPU path in the current local MLX version, so directly creating the random rotation matrix in MLX failed during probing.
+- Original analytic codebook used CDF equal-quantile partitioning, not the Lloyd-Max quantizer specified in PolarQuant (arXiv:2502.02617, Section 3).
 
 Solution:
 
-- Run the initialization-time QR step through MLX on the CPU device instead of falling back to NumPy QR.
-- Restore the default device after QR so the rest of the backend keeps its normal MLX execution path.
-- Add a validation check for the default MLX-created rotation matrix orthogonality.
+- Implemented Lloyd-Max iteration (centroid = pdf-weighted mean, boundary = midpoint of adjacent centroids) with convergence check.
 
 Outcome:
 
-- The random rotation initialization is now handled inside MLX.
-- The default MLX-created rotation matrix passes the orthogonality check with max abs error `0.000002` on the local validation run.
+- 2-bit analytic cosine improved 0.889 → 0.891
+- 2-bit analytic Recall@5 improved 84% → 88% on toy benchmark
 
-### 4. MLX does not expose a simple bucketize/searchsorted helper for angle binning
+### 4. np.trapz removed in NumPy 2.x
 
-Problem:
+Problem: `np.trapz` no longer exists in NumPy 2.4.3.
 
-- The current MLX API surface available in this environment lacks a direct `bucketize` or `searchsorted` helper for angle-code assignment.
+Solution: Replaced with `np.trapezoid`.
 
-Solution:
+### 5. MLX QR only works on CPU (unchanged from earlier)
 
-- Replace the `searchsorted` fallback with a pure-MLX bucketization path based on broadcast comparisons against the fixed angle boundaries.
-- Keep the same fixed codebooks so parity against the PyTorch reference remains directly measurable.
+Same as before: `mx.linalg.qr` forced to CPU, wrapped in try/finally.
 
-Outcome:
+### 6. MLX lacks searchsorted/bucketize (unchanged from earlier)
 
-- Angle-code assignment now runs in MLX.
-- The MLX backend still matches the PyTorch reference with `0.000000` max score diff on the local parity check.
-
-### 5. Reference speed is still far from deployment quality
-
-Problem:
-
-- The current scoring path reconstructs and applies the residual correction in Python/MLX reference code, so it is much slower than dense scan.
-
-Solution:
-
-- Treated this phase as a correctness-first reference backend.
-- Kept runtime optimization as a separate follow-up instead of hiding it inside the parity port.
-
-Outcome:
-
-- Phase 3 reference quality and MLX parity are validated.
-- Runtime optimization remains a separate, clearly tracked task.
+Same as before: broadcast comparison replacement.
 
 ## Remaining limitations
 
-- The best local configuration uses a pragmatic residual-scale heuristic, not a kernel-level reproduction of the full paper system
-- Fixed codebook tables are still generated from deterministic NumPy initialization code before being handed to MLX
-- Reference scan speed is much slower than dense scan
+- Fixed codebook tables generated from NumPy at initialization
+- Reference scoring is decode-then-dot (slow, no fused kernel)
+- RoPE incompatibility for KV cache use (rotation and RoPE don't commute)
 - Phase 4 vector-store integration has not started
 
 ## Recommended next step
 
-1. Commit and push this MLX cleanup if we want GitHub to reflect the narrower remaining limitation
-2. Start Phase 4 vector-store integration on top of the validated `TurboQuantCompressor` and `TurboQuantMLXCompressor` interfaces
-3. Keep the current MLX parity test when Phase 4 adds new data paths
+1. Commit and push the fix-v2 changes
+2. Start Phase 4 vector-store integration
+3. Consider uniform codebook as default for retrieval use cases

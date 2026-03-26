@@ -87,13 +87,27 @@ class QJLCompressor:
         outlier_mode: HybridOutlierMode = "global",
     ) -> QJLHybridCompressed:
         """
-        QJL 论文的 3-bit 混合方案：
-          - 先做完整旋转，再在旋转空间中分离
-          - outlier 维度（能量最大的 n 个旋转系数）：float32
-          - 其余维度：1-bit sign
+        QJL hybrid precision compression (QJL paper, arXiv:2406.03482, Section 4.2).
 
-        注意：这和 TurboQuant 的 3-bit 不同。
-        TurboQuant 3-bit = PolarQuant 2-bit + QJL 纠错 1-bit
+        ⚠️  NAMING: "3-bit" here ≠ TurboQuant's "3-bit". They are different algorithms:
+
+          This method (QJL hybrid):
+            (dim - n_outliers) dimensions → 1-bit sign
+            n_outliers dimensions         → float32 (32 bits each)
+            Actual bits/dim ≈ 2.94 (n_outliers=64, dim=1024)
+            Source: QJL paper, Section 4.2
+
+          TurboQuant mode="mse" (src/turbo_quant.py):
+            All dimensions → PolarQuant (b bits)
+            Actual bits/dim ≈ 3.03 at 3-bit setting
+            Source: TurboQuant Algorithm 1
+
+          TurboQuant mode="prod" (src/turbo_quant.py):
+            PolarQuant (b-1 bits) + QJL residual sign (1 bit)
+            Actual bits/dim ≈ 3.03
+            Source: TurboQuant Algorithm 2
+
+        Actual bits/dim is computed by hybrid_bits_per_dim().
         """
         if not 0 < n_outliers < self.dim:
             raise ValueError(f"n_outliers must be in (0, {self.dim}), got {n_outliers}")
