@@ -18,7 +18,7 @@ The implementation supports two paper-defined modes:
 | Phase 1 | QJL PyTorch reference + validation harness | ✅ Complete |
 | Phase 2 | PolarQuant PyTorch reference + validation harness | ✅ Complete |
 | Phase 3 | Full TurboQuant (mse + prod) + MLX backend | ✅ Complete |
-| Phase 4 | Vector store integration | Planned |
+| Phase 4 | Downstream integration | ✅ Superseded by [gpt2-from-scratch](https://github.com/lingengyuan/gpt2-from-scratch) Phase 8/11 — TurboQuant integrated into GPT-2 attention, Δ PPL < 1.05, 9.14× KV cache memory compression on real LLM inference |
 
 ## Key metrics
 
